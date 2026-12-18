@@ -1,0 +1,196 @@
+{
+  "name": "ApiRufy — Репутационный радар отзывов (WB + М.Видео + iRecommend + 2ГИС) → LLM → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "daily-trigger",
+      "name": "Daily 09:00 Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/wb/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.35" },
+            { "name": "Idempotency-Key", "value": "=n8n-wb-rev-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ external_id: String($env.WB_NM_ID || '219065979'), limit: 10 }) }}"
+      },
+      "id": "wb-reviews",
+      "name": "WB Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 140],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/mvideo/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.35" },
+            { "name": "Idempotency-Key", "value": "=n8n-mvideo-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ product_id: String($env.MVIDEO_PRODUCT_ID || '30068249'), limit: 5 }) }}"
+      },
+      "id": "mvideo-reviews",
+      "name": "M.Video Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 320],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/2gis/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.40" },
+            { "name": "Idempotency-Key", "value": "=n8n-2gis-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ org_id: String($env.DGIS_ORG_ID || '70000001028193456'), geo: 'Москва', limit: 5 }) }}"
+      },
+      "id": "twogis-reviews",
+      "name": "2GIS Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 500],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "merge-reviews",
+      "name": "Merge All Reviews",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [740, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const chunks = $input.all().map((entry, idx) => {\n  const items = entry.json?.data?.items || [];\n  return `Источник #${idx + 1} (${items.length}):\\n` + items.slice(0, 5).map((i) => `- [${i.rating ?? '?'}★] ${i.title || i.text || ''}`).join('\\n');\n});\nconst prompt = `Сделай краткое репутационное саммари (до 5 пунктов): главные плюсы, критичные жалобы и рекомендации.\\n\\n${chunks.join('\\n\\n')}`;\nreturn [{ json: { prompt, raw_digest: chunks.join('\\n\\n') } }];"
+      },
+      "id": "prepare-llm-prompt",
+      "name": "Prepare LLM Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_API_URL || 'https://api.openai.com/v1/chat/completions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.LLM_API_KEY }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $env.LLM_MODEL || 'gpt-4o-mini', messages: [{ role: 'system', content: 'Ты аналитик репутации бренда в Рунете.' }, { role: 'user', content: $json.prompt }] }) }}"
+      },
+      "id": "llm-summarize",
+      "name": "LLM Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: '🛡️ Репутационный радар за день:\\n\\n' + ($json.choices?.[0]?.message?.content || $('Prepare LLM Prompt').item.json.raw_digest) }) }}"
+      },
+      "id": "send-telegram",
+      "name": "Send Digest to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 320]
+    }
+  ],
+  "connections": {
+    "Daily 09:00 Trigger": {
+      "main": [
+        [
+          { "node": "WB Reviews", "type": "main", "index": 0 },
+          { "node": "M.Video Reviews", "type": "main", "index": 0 },
+          { "node": "2GIS Reviews", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "WB Reviews": {
+      "main": [[{ "node": "Merge All Reviews", "type": "main", "index": 0 }]]
+    },
+    "M.Video Reviews": {
+      "main": [[{ "node": "Merge All Reviews", "type": "main", "index": 1 }]]
+    },
+    "2GIS Reviews": {
+      "main": [[{ "node": "Merge All Reviews", "type": "main", "index": 2 }]]
+    },
+    "Merge All Reviews": {
+      "main": [[{ "node": "Prepare LLM Prompt", "type": "main", "index": 0 }]]
+    },
+    "Prepare LLM Prompt": {
+      "main": [[{ "node": "LLM Summary", "type": "main", "index": 0 }]]
+    },
+    "LLM Summary": {
+      "main": [[{ "node": "Send Digest to Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

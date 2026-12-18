@@ -1,0 +1,173 @@
+{
+  "name": "ApiRufy — Утренний AI-дайджест (hh.ru + Хабр + VC.ru + Telegram) → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "morning-schedule",
+      "name": "Daily Morning Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/habrcareer/vacancies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.20" },
+            { "name": "Idempotency-Key", "value": "=n8n-jobs-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $env.JOBS_QUERY || 'Python FastAPI', limit: 5 }) }}"
+      },
+      "id": "fetch-vacancies",
+      "name": "Habr Career / hh.ru Vacancies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 140],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/habr/articles",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.20" },
+            { "name": "Idempotency-Key", "value": "=n8n-habr-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $env.TRENDS_QUERY || 'AI агенты MCP', limit: 5 }) }}"
+      },
+      "id": "fetch-habr",
+      "name": "Habr Articles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/telegram/channel_posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.30" },
+            { "name": "Idempotency-Key", "value": "=n8n-tg-ch-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $env.TG_SOURCE_CHANNEL || 'n8n_community', limit: 5 }) }}"
+      },
+      "id": "fetch-tg-channel",
+      "name": "Telegram Channel Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 460],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "merge-digest",
+      "name": "Merge Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sections = $input.all().map((entry) => {\n  const connector = entry.json?.connector || entry.json?.operation_id || 'ApiRufy';\n  const items = entry.json?.data?.items || [];\n  const lines = items.slice(0, 5).map((item) => `• ${item.title || item.name || item.text || 'Без заголовка'}${item.url ? ` (${item.url})` : ''}`);\n  return `📌 ${connector}\\n${lines.join('\\n') || '— нет свежих записей'}`;\n});\nreturn [{ json: { text: `☀️ Утренний дайджест Рунета (ApiRufy)\\n\\n${sections.join('\\n\\n')}` } }];"
+      },
+      "id": "format-digest",
+      "name": "Format Morning Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: $json.text, disable_web_page_preview: true }) }}"
+      },
+      "id": "send-tg-digest",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1220, 300]
+    }
+  ],
+  "connections": {
+    "Daily Morning Trigger": {
+      "main": [
+        [
+          { "node": "Habr Career / hh.ru Vacancies", "type": "main", "index": 0 },
+          { "node": "Habr Articles", "type": "main", "index": 0 },
+          { "node": "Telegram Channel Posts", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Habr Career / hh.ru Vacancies": {
+      "main": [[{ "node": "Merge Sources", "type": "main", "index": 0 }]]
+    },
+    "Habr Articles": {
+      "main": [[{ "node": "Merge Sources", "type": "main", "index": 1 }]]
+    },
+    "Telegram Channel Posts": {
+      "main": [[{ "node": "Merge Sources", "type": "main", "index": 2 }]]
+    },
+    "Merge Sources": {
+      "main": [[{ "node": "Format Morning Digest", "type": "main", "index": 0 }]]
+    },
+    "Format Morning Digest": {
+      "main": [[{ "node": "Send to Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

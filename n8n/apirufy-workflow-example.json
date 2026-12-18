@@ -1,0 +1,70 @@
+{
+  "name": "ApiRufy — Поиск и сравнение цен (Zero-PII + Max-Cost-Rub)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/commerce/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Apirufy-Max-Cost-Rub",
+              "value": "3.00"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-commerce-search"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"query\": \"Наушники беспроводные\", \"geo\": \"Москва\", \"limit\": 5, \"sources\": [\"wb.search\", \"ozon.search\", \"vv.search\"], \"allow_partial\": true}",
+        "options": {
+          "retry": {
+            "maxTries": 2,
+            "waitBetweenTries": 1000
+          }
+        }
+      },
+      "id": "apirufy-commerce-search",
+      "name": "ApiRufy Commerce Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header (uses APIRUFY_API_KEY, never exported)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "ApiRufy Commerce Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

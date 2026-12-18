@@ -1,0 +1,177 @@
+{
+  "name": "ApiRufy — Мониторинг цен WB (50 SKU) → Google Sheets + Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Every 6h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Замените на чтение списка артикулов из Google Sheets или своей таблицы\nconst skus = [\n  { nm_id: 219065979, target_max_rub: 4500, label: 'Беспроводные наушники' },\n  { nm_id: 171952940, target_max_rub: 2900, label: 'Пауэрбанк 20000 мАч' }\n];\nreturn skus.map((item) => ({ json: item }));"
+      },
+      "id": "sku-list",
+      "name": "SKU Watchlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/wb/product",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Apirufy-Max-Cost-Rub",
+              "value": "0.35"
+            },
+            {
+              "name": "X-Apirufy-Max-Cache-Age",
+              "value": "1800"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-wb-{{ $execution.id }}-{{ $json.nm_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ external_id: String($json.nm_id) }) }}",
+        "options": {
+          "retry": {
+            "maxTries": 2,
+            "waitBetweenTries": 1000
+          }
+        }
+      },
+      "id": "apirufy-wb-product",
+      "name": "ApiRufy WB Product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header (Authorization: Bearer ar_live_...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const watch = $('SKU Watchlist').item.json;\nconst item = $json.data?.items?.[0] || $json.data || {};\nconst priceRub = Number(item.price_rub ?? item.sale_price_rub ?? 0);\nconst dropped = priceRub > 0 && priceRub <= Number(watch.target_max_rub);\nreturn {\n  json: {\n    checked_at: new Date().toISOString(),\n    nm_id: watch.nm_id,\n    label: watch.label,\n    title: item.title || watch.label,\n    price_rub: priceRub,\n    target_max_rub: watch.target_max_rub,\n    rating: item.rating ?? null,\n    alert: dropped,\n    cost_rub: $json.billing?.cost_rub ?? 0,\n    message: dropped\n      ? `📉 WB цена упала: ${item.title || watch.label} (${watch.nm_id}) — ${priceRub} ₽ (цель ≤ ${watch.target_max_rub} ₽)`\n      : `ℹ️ WB мониторинг: ${watch.nm_id} — ${priceRub} ₽`\n  }\n};"
+      },
+      "id": "format-price-row",
+      "name": "Evaluate Price & Format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.alert }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check-alert",
+      "name": "Price Dropped?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1160, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: $json.message }) }}"
+      },
+      "id": "telegram-alert",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 160]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEETS_DOC_ID || 'REPLACE_WITH_SHEET_ID' }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WB_Prices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "google-sheets-append",
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1160, 420]
+    }
+  ],
+  "connections": {
+    "Schedule Every 6h": {
+      "main": [
+        [{ "node": "SKU Watchlist", "type": "main", "index": 0 }]
+      ]
+    },
+    "SKU Watchlist": {
+      "main": [
+        [{ "node": "ApiRufy WB Product", "type": "main", "index": 0 }]
+      ]
+    },
+    "ApiRufy WB Product": {
+      "main": [
+        [{ "node": "Evaluate Price & Format", "type": "main", "index": 0 }]
+      ]
+    },
+    "Evaluate Price & Format": {
+      "main": [
+        [
+          { "node": "Price Dropped?", "type": "main", "index": 0 },
+          { "node": "Append to Google Sheets", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Price Dropped?": {
+      "main": [
+        [{ "node": "Telegram Alert", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

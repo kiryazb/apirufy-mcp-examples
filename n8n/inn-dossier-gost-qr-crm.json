@@ -1,0 +1,127 @@
+{
+  "name": "ApiRufy — Проверка контрагента по ИНН + ГОСТ-QR для CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "apirufy-inn-check",
+        "responseMode": "lastNode"
+      },
+      "id": "webhook-trigger",
+      "name": "CRM Webhook (POST inn + amount_rub)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/ru/company_dossier",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Apirufy-Max-Cost-Rub",
+              "value": "3.00"
+            },
+            {
+              "name": "X-Apirufy-Max-Cache-Age",
+              "value": "86400"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-dossier-{{ $execution.id }}-{{ $json.body?.inn || $json.inn || '7736207543' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inn: String($json.body?.inn || $json.inn || '7736207543') }) }}",
+        "options": {
+          "retry": {
+            "maxTries": 2,
+            "waitBetweenTries": 1000
+          }
+        }
+      },
+      "id": "apirufy-company-dossier",
+      "name": "ApiRufy Company Dossier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header (Authorization: Bearer ar_live_...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/payments/gost_qr_build",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Apirufy-Max-Cost-Rub",
+              "value": "0.20"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-gostqr-{{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payee_name: $env.PAYEE_NAME || 'Самозанятый Исполнитель', payee_inn: $env.PAYEE_INN || '770000000000', personal_acc: $env.PAYEE_ACC || '40817810000000000000', bank_name: $env.PAYEE_BANK || 'АО ТБанк', bic: $env.PAYEE_BIC || '044525974', corresp_acc: $env.PAYEE_CORR || '30101810145250000974', amount_rub: Number($('CRM Webhook (POST inn + amount_rub)').item.json.body?.amount_rub || 15000), purpose: `Оплата услуг по ИНН ${$('CRM Webhook (POST inn + amount_rub)').item.json.body?.inn || '7736207543'}` }) }}"
+      },
+      "id": "apirufy-gost-qr",
+      "name": "ApiRufy GOST-QR Build (0 ПДн)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header (Authorization: Bearer ar_live_...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const dossier = $('ApiRufy Company Dossier').item.json;\nconst qr = $json;\nreturn [{\n  json: {\n    ok: true,\n    dossier: dossier.data || dossier,\n    gost_qr: qr.data || qr,\n    total_cost_rub: Number(dossier.billing?.cost_rub || 0) + Number(qr.billing?.cost_rub || 0)\n  }\n}];"
+      },
+      "id": "merge-response",
+      "name": "Build CRM Card JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 300]
+    }
+  ],
+  "connections": {
+    "CRM Webhook (POST inn + amount_rub)": {
+      "main": [
+        [{ "node": "ApiRufy Company Dossier", "type": "main", "index": 0 }]
+      ]
+    },
+    "ApiRufy Company Dossier": {
+      "main": [
+        [{ "node": "ApiRufy GOST-QR Build (0 ПДн)", "type": "main", "index": 0 }]
+      ]
+    },
+    "ApiRufy GOST-QR Build (0 ПДн)": {
+      "main": [
+        [{ "node": "Build CRM Card JSON", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

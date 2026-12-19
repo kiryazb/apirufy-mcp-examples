@@ -1,5 +1,5 @@
 {
-  "name": "ApiRufy — Утренний AI-дайджест (hh.ru + Хабр + VC.ru + Telegram) → Telegram",
+  "name": "ApiRufy — Утренний AI-дайджест (hh.ru + Хабр Карьера + Хабр + VC.ru + Telegram) → Telegram",
   "nodes": [
     {
       "parameters": {
@@ -16,7 +16,36 @@
       "name": "Daily Morning Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [200, 300]
+      "position": [200, 340]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/hh/vacancies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.35" },
+            { "name": "Idempotency-Key", "value": "=n8n-hh-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $env.JOBS_QUERY || 'Python FastAPI', geo: $env.JOBS_GEO || 'Москва', limit: 5 }) }}"
+      },
+      "id": "fetch-hh-vacancies",
+      "name": "hh.ru Vacancies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 40],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -36,10 +65,10 @@
         "jsonBody": "={{ JSON.stringify({ query: $env.JOBS_QUERY || 'Python FastAPI', limit: 5 }) }}"
       },
       "id": "fetch-vacancies",
-      "name": "Habr Career / hh.ru Vacancies",
+      "name": "Habr Career Vacancies",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 140],
+      "position": [460, 190],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
@@ -68,7 +97,36 @@
       "name": "Habr Articles",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300],
+      "position": [460, 340],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
+          "name": "ApiRufy Bearer Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APIRUFY_API_URL || 'https://api.apirufy.ru' }}/v1/providers/vc/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Apirufy-Max-Cost-Rub", "value": "0.20" },
+            { "name": "Idempotency-Key", "value": "=n8n-vc-{{ $execution.id }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sorting: 'hotness', limit: 5 }) }}"
+      },
+      "id": "fetch-vc-feed",
+      "name": "VC.ru Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 490],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
@@ -97,7 +155,7 @@
       "name": "Telegram Channel Posts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 460],
+      "position": [460, 640],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_YOUR_APIRUFY_CREDENTIAL_ID",
@@ -108,13 +166,13 @@
     {
       "parameters": {
         "mode": "append",
-        "numberInputs": 3
+        "numberInputs": 5
       },
       "id": "merge-digest",
       "name": "Merge Sources",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
-      "position": [740, 300]
+      "position": [740, 340]
     },
     {
       "parameters": {
@@ -124,7 +182,7 @@
       "name": "Format Morning Digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [980, 300]
+      "position": [980, 340]
     },
     {
       "parameters": {
@@ -138,27 +196,35 @@
       "name": "Send to Telegram",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1220, 300]
+      "position": [1220, 340]
     }
   ],
   "connections": {
     "Daily Morning Trigger": {
       "main": [
         [
-          { "node": "Habr Career / hh.ru Vacancies", "type": "main", "index": 0 },
+          { "node": "hh.ru Vacancies", "type": "main", "index": 0 },
+          { "node": "Habr Career Vacancies", "type": "main", "index": 0 },
           { "node": "Habr Articles", "type": "main", "index": 0 },
+          { "node": "VC.ru Feed", "type": "main", "index": 0 },
           { "node": "Telegram Channel Posts", "type": "main", "index": 0 }
         ]
       ]
     },
-    "Habr Career / hh.ru Vacancies": {
+    "hh.ru Vacancies": {
       "main": [[{ "node": "Merge Sources", "type": "main", "index": 0 }]]
     },
-    "Habr Articles": {
+    "Habr Career Vacancies": {
       "main": [[{ "node": "Merge Sources", "type": "main", "index": 1 }]]
     },
-    "Telegram Channel Posts": {
+    "Habr Articles": {
       "main": [[{ "node": "Merge Sources", "type": "main", "index": 2 }]]
+    },
+    "VC.ru Feed": {
+      "main": [[{ "node": "Merge Sources", "type": "main", "index": 3 }]]
+    },
+    "Telegram Channel Posts": {
+      "main": [[{ "node": "Merge Sources", "type": "main", "index": 4 }]]
     },
     "Merge Sources": {
       "main": [[{ "node": "Format Morning Digest", "type": "main", "index": 0 }]]

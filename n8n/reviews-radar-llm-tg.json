@@ -1,5 +1,5 @@
 {
-  "name": "ApiRufy — Репутационный радар отзывов (WB + М.Видео + iRecommend + 2ГИС) → LLM → Telegram",
+  "name": "ApiRufy — Репутационный радар отзывов (WB + М.Видео + 2ГИС) → LLM → Telegram",
   "nodes": [
     {
       "parameters": {

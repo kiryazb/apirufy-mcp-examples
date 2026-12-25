@@ -1,5 +1,7 @@
 # ApiRufy — MCP, CLI & n8n Starter Kit for 72 Russian Web Services
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-kiryazb-apirufy-mcp-examples-2fc045d4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-kiryazb-apirufy-mcp-examples-2fc045d4)
+
 [![MCP Streamable HTTP](https://img.shields.io/badge/MCP-Streamable%20HTTP%20(~743%20tokens)-16a34a)](https://apirufy.ru/mcp/configurator)
 [![Services](https://img.shields.io/badge/Russian%20Services-72%20services%20%2F%20174%20methods-2563eb)](https://apirufy.ru/connectors)
 [![Free Demo](https://img.shields.io/badge/Live%20Demo-5%20calls%2Fday%20no%20signup-0f172a)](https://apirufy.ru/playground)

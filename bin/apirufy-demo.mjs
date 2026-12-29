@@ -21,7 +21,7 @@ Free demo operations (no key required, 5 calls/day):
   cbr.rates        '{"currencies":["USD","EUR","CNY"]}'
   hh.vacancies     '{"query":"Python FastAPI","geo":"Москва","limit":5}'
 
-Set APIRUFY_API_KEY=ar_live_... to call all 174 methods across 72 Russian services (+ 6 utility groups).
+Set APIRUFY_API_KEY=ar_live_... to call all 443 methods across 218 Russian services (+ 5 utility groups).
 Optional: APIRUFY_MAX_COST_RUB=0.50 sends X-Apirufy-Max-Cost-Rub header.
 Docs: https://apirufy.ru/docs | MCP: https://api.apirufy.ru/mcp`);
   process.exit(0);

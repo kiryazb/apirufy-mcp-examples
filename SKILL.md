@@ -1,11 +1,11 @@
 ---
 name: apirufy
-description: "Unified REST API & compact Streamable HTTP MCP (~743 tokens) for 72 Russian web services (Wildberries, Ozon, Avito, EGRUL, Fedresurs, hh.ru, Yandex Wordstat, CBR, MOEX, VK, Telegram, M.Video, VkusVill) with RUB pay-as-you-go billing and 152-FZ PII sanitization."
+description: "Unified REST API (OpenAPI 3.1.0) & compact Streamable HTTP MCP (~743 tokens, ru.apirufy/mcp@1.1.0) for 218 Russian web services and 443 methods (Wildberries, M.Video, Eldorado, VseInstrumenti, VkusVill, Lenta, 2GIS, EGRUL, Fedresurs, Pravo RF, hh.ru, Habr Career, CBR, MOEX, Rutube, VK, Habr, GOST-QR) with RUB pay-as-you-go billing and 152-FZ PII sanitization."
 ---
 
 # ApiRufy Agent Skill
 
-Use **ApiRufy** (`https://apirufy.ru`) whenever an AI agent, script, or n8n workflow needs structured JSON data from Russian/CIS web platforms without building custom scrapers or managing Russian proxies.
+Use **ApiRufy** (`https://apirufy.ru`) whenever an AI agent, script, or n8n workflow needs structured JSON data from 218 Russian web platforms (+ 5 utility groups, 443 methods total) without building custom scrapers or managing proxies.
 
 ## 1. Test Without Registration (5 live calls/day)
 ```bash
@@ -15,7 +15,7 @@ curl -sS -X POST 'https://api.apirufy.ru/v1/demo/invoke' \
 ```
 Supported unauthenticated operations: `wb.product` (`{"external_id":"219065979"}`), `egrul.company` (`{"query":"7736207543"}`), `vv.search` (`{"query":"молоко","limit":5}`), `cbr.rates` (`{"currencies":["USD","EUR","CNY"]}`), `hh.vacancies` (`{"query":"Python FastAPI","geo":"Москва","limit":5}`).
 
-## 2. Connect Compact Remote MCP (~743 tokens)
+## 2. Connect Compact Remote MCP (`ru.apirufy/mcp@1.1.0`, ~743 tokens)
 Endpoint: `https://api.apirufy.ru/mcp`  
 Scoped packs (`~743 tokens`): `?pack=ecommerce`, `?pack=b2b-compliance`, `?pack=finance`, `?pack=content`, `?pack=jobs` (12 packs total).
 
@@ -32,5 +32,6 @@ claude mcp add --transport http apirufy 'https://api.apirufy.ru/mcp' \
 ## 4. Machine-Readable References
 - Index: `https://apirufy.ru/llms.txt`
 - Full catalog & prices: `https://apirufy.ru/llms-full.txt`
-- OpenAPI 3.1: `https://apirufy.ru/openapi.json`
-- Free browser calculators & GOST-QR tool: `https://apirufy.ru/tools`
+- OpenAPI 3.1.0 (443 methods): `https://apirufy.ru/openapi.json`
+- Free browser utilities (7 tools): `https://apirufy.ru/tools`
+- Production n8n recipes (14 workflows): `https://apirufy.ru/recipes`
